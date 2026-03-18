@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Aurum — Messagerie</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;600&family=Cinzel:wght@400;600&family=Raleway:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="/socket.io/socket.io.js"></script>
+<style>
+:root{
+  --noir:#080808;--noir2:#0f0f0f;--noir3:#161616;--noir4:#1e1e1e;--noir5:#272727;
+  --or:#c9a84c;--or2:#e8c96a;--or3:#f5e0a0;
+  --or-dim:rgba(201,168,76,.1);--or-glow:rgba(201,168,76,.22);
+  --text:#f0ead6;--text2:#8a7d60;--text3:#4a4438;
+  --border:rgba(201,168,76,.14);--border2:rgba(201,168,76,.07);
+  --red:rgba(255,90,90,.85);
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100dvh;overflow:hidden;background:var(--noir);color:var(--text);font-family:'Raleway',sans-serif;}
+::-webkit-scrollbar{width:3px;}::-webkit-scrollbar-track{background:transparent;}::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+
+/* ═══════════════ AUTH SCREEN ═══════════════ */
+#auth-screen{
+  position:fixed;inset:0;background:var(--noir);z-index:1000;
+  display:flex;align-items:center;justify-content:center;
+}
+.auth-card{
+  width:min(380px,92vw);background:var(--noir2);border:1px solid var(--border);
+  border-radius:12px;overflow:hidden;box-shadow:0 24px 80px rgba(0,0,0,.9),0 0 40px rgba(201,168,76,.07);
+}
+.auth-top{padding:28px 28px 20px;border-bottom:1px solid var(--border2);text-align:center;}
+.auth-logo{font-family:'Cinzel',serif;font-size:26px;font-weight:600;letter-spacing:5px;
+  background:linear-gradient(135deg,var(--or),var(--or3),var(--or));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.auth-sub{font-size:11px;color:var(--text3);letter-spacing:2px;margin-top:4px;font-weight:300;}
+.auth-tabs{display:flex;border-bottom:1px solid var(--border2);}
+.auth-tab{flex:1;padding:14px;text-align:center;font-family:'Cinzel',serif;font-size:10px;
+  letter-spacing:2px;color:var(--text3);cursor:pointer;transition:all .2s;border-bottom:2px solid transparent;}
+.auth-tab.active{color:var(--or);border-bottom-color:var(--or);}
+.auth-body{padding:24px 28px;}
+.f-label{font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--or);font-family:'Cinzel',serif;margin-bottom:7px;display:block;}
+.f-input{width:100%;background:var(--noir3);border:1px solid var(--border2);border-radius:6px;
+  padding:10px 14px;color:var(--text);font-family:'Raleway',sans-serif;font-size:14px;
+  font-weight:300;outline:none;transition:border-color .2s;margin-bottom:14px;}
+.f-input:focus{border-color:rgba(201,168,76,.38);}
+.f-input::placeholder{color:var(--text3);}
+.auth-btn{width:100%;padding:12px;background:linear-gradient(135deg,#1e1a0f,#2a2310);
+  border:1px solid rgba(201,168,76,.4);border-radius:8px;color:var(--or2);font-family:'Cinzel',serif;
+  font-size:11px;letter-spacing:2.5px;cursor:pointer;transition:all .2s;margin-top:4px;}
+.auth-btn:hover{background:linear-gradient(135deg,#2a2310,#3a300f);border-color:var(--or);box-shadow:0 0 18px var(--or-glow);}
+.auth-error{font-size:12px;color:var(--red);margin-top:10px;text-align:center;min-height:18px;font-weight:300;}
+
+/* ═══════════════ APP ═══════════════ */
+.app{display:flex;height:100dvh;overflow:hidden;}
+.app::before{content:'';position:fixed;inset:0;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.025'/%3E%3C/svg%3E");
+  pointer-events:none;z-index:999;opacity:.5;}
+
+/* SIDEBAR */
+.sidebar{width:290px;background:var(--noir2);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;flex-shrink:0;position:relative;transition:transform .3s cubic-bezier(.4,0,.2,1);}
+.sidebar::after{content:'';position:absolute;top:0;right:0;width:1px;height:100%;
+  background:linear-gradient(180deg,transparent,var(--or) 30%,var(--or) 70%,transparent);opacity:.18;pointer-events:none;}
+
+.brand{padding:24px 22px 16px;border-bottom:1px solid var(--border2);flex-shrink:0;}
+.brand-name{font-family:'Cinzel',serif;font-size:20px;font-weight:600;letter-spacing:5px;
+  background:linear-gradient(135deg,var(--or),var(--or3),var(--or));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.brand-tagline{font-size:10px;color:var(--text3);letter-spacing:2px;text-transform:uppercase;margin-top:3px;font-weight:300;}
+
+/* tabs */
+.sidebar-tabs{display:flex;border-bottom:1px solid var(--border2);flex-shrink:0;}
+.s-tab{flex:1;padding:10px 6px;text-align:center;font-family:'Cinzel',serif;font-size:9px;
+  letter-spacing:1.5px;color:var(--text3);cursor:pointer;transition:all .2s;position:relative;}
+.s-tab.active{color:var(--or);}
+.s-tab.active::after{content:'';position:absolute;bottom:0;left:20%;right:20%;height:1px;background:var(--or);}
+.s-tab .badge{display:inline-flex;align-items:center;justify-content:center;
+  background:var(--or);color:var(--noir);font-size:8px;font-weight:700;
+  width:14px;height:14px;border-radius:50%;margin-left:4px;vertical-align:middle;}
+
+.search-wrap{padding:12px 12px 4px;flex-shrink:0;}
+.search-box{display:flex;align-items:center;gap:8px;background:var(--noir3);border:1px solid var(--border2);border-radius:6px;padding:7px 12px;transition:border-color .2s;}
+.search-box:focus-within{border-color:rgba(201,168,76,.35);}
+.search-box input{background:transparent;border:none;outline:none;color:var(--text);font-family:'Raleway',sans-serif;font-size:13px;font-weight:300;width:100%;}
+.search-box input::placeholder{color:var(--text3);}
+
+.section-label{padding:12px 18px 6px;font-family:'Cinzel',serif;font-size:9px;letter-spacing:3px;
+  color:var(--or);text-transform:uppercase;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
+.add-btn{width:20px;height:20px;border:1px solid var(--border);background:transparent;color:var(--or);cursor:pointer;
+  border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:15px;transition:all .2s;}
+.add-btn:hover{background:var(--or-dim);border-color:var(--or);}
+
+.list{flex:1;overflow-y:auto;padding:0 8px 8px;}
+
+/* contact / request item */
+.c-item{display:flex;align-items:center;gap:11px;padding:8px 10px;border-radius:6px;cursor:pointer;
+  transition:all .18s;border:1px solid transparent;margin-bottom:2px;position:relative;}
+.c-item:hover{background:var(--or-dim);border-color:var(--border2);}
+.c-item.active{background:var(--or-dim);border-color:var(--border);}
+.c-item.active::before{content:'';position:absolute;left:0;top:20%;bottom:20%;width:2px;
+  background:linear-gradient(180deg,transparent,var(--or),transparent);border-radius:0 2px 2px 0;}
+
+.c-av{width:36px;height:36px;border-radius:50%;background:var(--noir4);border:1px solid var(--border);
+  display:flex;align-items:center;justify-content:center;font-family:'Cinzel',serif;font-size:13px;
+  font-weight:600;color:var(--or);flex-shrink:0;position:relative;transition:border-color .2s;}
+.c-item.active .c-av,.c-item:hover .c-av{border-color:var(--or);}
+.sdot{position:absolute;bottom:1px;right:1px;width:9px;height:9px;border-radius:50%;border:2px solid var(--noir2);}
+.online{background:#a8d5a2;}.offline{background:var(--text3);}.away{background:#d5c4a2;}
+
+.c-info{flex:1;min-width:0;}
+.c-name{font-size:13px;font-weight:500;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color .2s;}
+.c-item:hover .c-name,.c-item.active .c-name{color:var(--or3);}
+.c-sub{font-size:11px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:300;margin-top:1px;}
+.c-meta{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;}
+.c-time{font-size:10px;color:var(--text3);}
+.unread{background:var(--or);color:var(--noir);font-size:9px;font-weight:700;padding:1px 6px;border-radius:10px;}
+
+/* request actions */
+.req-actions{display:flex;gap:5px;flex-shrink:0;}
+.req-btn{height:26px;padding:0 10px;border:1px solid var(--border2);background:transparent;
+  color:var(--text3);border-radius:5px;cursor:pointer;font-family:'Raleway',sans-serif;font-size:11px;transition:all .2s;}
+.req-btn.accept{border-color:rgba(168,213,162,.4);color:#a8d5a2;}
+.req-btn.accept:hover{background:rgba(168,213,162,.1);}
+.req-btn.decline:hover{border-color:var(--or);color:var(--or);background:var(--or-dim);}
+
+/* me bar */
+.me-panel{padding:10px 14px;border-top:1px solid var(--border2);display:flex;align-items:center;gap:10px;flex-shrink:0;}
+.me-av{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#1e1a0f,#2a2310);border:1px solid var(--or);
+  display:flex;align-items:center;justify-content:center;font-family:'Cinzel',serif;font-size:13px;color:var(--or2);
+  flex-shrink:0;box-shadow:0 0 10px var(--or-glow);}
+.me-name{font-size:13px;font-weight:500;}
+.me-status-txt{font-size:10px;color:var(--or);font-weight:300;}
+.me-logout{width:28px;height:28px;border:1px solid var(--border2);background:transparent;color:var(--text3);
+  border-radius:5px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:13px;transition:all .2s;}
+.me-logout:hover{border-color:var(--red);color:var(--red);}
+
+/* MAIN */
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden;}
+
+.empty-state{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;}
+.empty-glyph{font-family:'Cinzel',serif;width:88px;height:88px;border-radius:50%;border:1px solid var(--border);
+  display:flex;align-items:center;justify-content:center;font-size:38px;color:var(--border);}
+.empty-state p{font-size:12px;font-weight:300;letter-spacing:1px;color:var(--text3);}
+
+.chat-header{padding:0 20px;height:56px;border-bottom:1px solid var(--border2);display:flex;
+  align-items:center;gap:12px;flex-shrink:0;background:var(--noir2);position:relative;}
+.chat-header::after{content:'';position:absolute;bottom:0;left:8%;right:8%;height:1px;
+  background:linear-gradient(90deg,transparent,var(--or),transparent);opacity:.22;}
+.h-av{width:36px;height:36px;border-radius:50%;background:var(--noir4);border:1px solid var(--or);
+  display:flex;align-items:center;justify-content:center;font-family:'Cinzel',serif;font-size:14px;
+  color:var(--or);flex-shrink:0;box-shadow:0 0 8px var(--or-glow);}
+.h-name{font-size:15px;font-weight:500;color:var(--or3);}
+.h-status{font-size:11px;color:var(--text3);font-weight:300;}
+
+.hamburger{display:none;width:30px;height:30px;border:1px solid var(--border2);background:transparent;
+  color:var(--text2);border-radius:6px;cursor:pointer;align-items:center;justify-content:center;font-size:15px;}
+
+.messages{flex:1;overflow-y:auto;padding:20px 20px 4px;display:flex;flex-direction:column;gap:0;}
+
+.date-sep{display:flex;align-items:center;gap:14px;margin:14px 0 12px;color:var(--text3);
+  font-size:10px;letter-spacing:2px;text-transform:uppercase;font-weight:300;}
+.date-sep::before,.date-sep::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--border),transparent);}
+
+.msg-row{display:flex;gap:10px;margin-bottom:3px;animation:mi .22s cubic-bezier(.4,0,.2,1);}
+@keyframes mi{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.msg-row.me{flex-direction:row-reverse;}
+.m-av{width:30px;height:30px;border-radius:50%;background:var(--noir4);border:1px solid var(--border);
+  display:flex;align-items:center;justify-content:center;font-family:'Cinzel',serif;font-size:11px;
+  color:var(--or);flex-shrink:0;margin-top:2px;}
+.msg-row.me .m-av{border-color:var(--or);background:linear-gradient(135deg,#1e1a0f,#2a2310);box-shadow:0 0 6px var(--or-glow);}
+.m-wrap{max-width:66%;display:flex;flex-direction:column;gap:2px;}
+.msg-row.me .m-wrap{align-items:flex-end;}
+.m-meta{display:flex;align-items:baseline;gap:8px;padding:0 4px;}
+.msg-row.me .m-meta{flex-direction:row-reverse;}
+.m-sender{font-size:12px;font-weight:500;color:var(--or2);}
+.m-time{font-size:10px;color:var(--text3);}
+.m-bubble{background:var(--noir3);border:1px solid var(--border2);border-radius:2px 12px 12px 12px;
+  padding:9px 13px;font-size:14px;font-weight:300;line-height:1.6;color:var(--text);word-break:break-word;}
+.msg-row.me .m-bubble{background:linear-gradient(135deg,#1a1608,#211d0a);border:1px solid rgba(201,168,76,.22);
+  border-radius:12px 2px 12px 12px;color:var(--or3);box-shadow:0 2px 12px rgba(201,168,76,.07);}
+.msg-row.cont .m-av{visibility:hidden;}
+.msg-row.cont .m-bubble{border-radius:4px 12px 12px 4px;}
+.msg-row.me.cont .m-bubble{border-radius:12px 4px 4px 12px;}
+
+.typing-bar{padding:2px 20px 4px;min-height:20px;font-size:11px;color:var(--text3);
+  font-style:italic;font-weight:300;display:flex;align-items:center;gap:6px;}
+.typing-dots{display:flex;gap:2px;}
+.typing-dots span{width:3px;height:3px;background:var(--or);border-radius:50%;animation:dot .9s infinite;display:block;}
+.typing-dots span:nth-child(2){animation-delay:.15s;}.typing-dots span:nth-child(3){animation-delay:.3s;}
+@keyframes dot{0%,80%,100%{opacity:.2;transform:scale(.8)}40%{opacity:1;transform:scale(1)}}
+
+.input-wrap{padding:10px 20px 14px;flex-shrink:0;}
+.input-row{display:flex;align-items:flex-end;gap:8px;background:var(--noir3);border:1px solid var(--border2);
+  border-radius:10px;padding:5px 8px 5px 14px;transition:border-color .2s,box-shadow .2s;}
+.input-row:focus-within{border-color:rgba(201,168,76,.35);box-shadow:0 0 16px rgba(201,168,76,.05);}
+#msg-input{flex:1;background:transparent;border:none;outline:none;color:var(--text);font-family:'Raleway',sans-serif;
+  font-size:14px;font-weight:300;resize:none;min-height:34px;max-height:110px;line-height:1.5;padding:5px 0;}
+#msg-input::placeholder{color:var(--text3);}
+.i-btn{width:30px;height:30px;border:none;background:transparent;color:var(--text3);cursor:pointer;
+  border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:14px;transition:all .18s;}
+.i-btn:hover{color:var(--or2);background:var(--or-dim);}
+.send-btn{width:32px;height:32px;border:1px solid rgba(201,168,76,.38);background:linear-gradient(135deg,#1e1a0f,#2a2310);
+  color:var(--or);border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  font-size:14px;transition:all .2s;flex-shrink:0;}
+.send-btn:hover{background:linear-gradient(135deg,#2a2310,#3a300f);border-color:var(--or);
+  box-shadow:0 0 14px var(--or-glow);transform:translateY(-1px);}
+
+/* MODAL add friend */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.78);backdrop-filter:blur(5px);z-index:200;
+  display:none;align-items:center;justify-content:center;}
+.overlay.open{display:flex;}
+.modal{background:var(--noir2);border:1px solid var(--border);border-radius:10px;width:min(400px,90vw);
+  overflow:hidden;box-shadow:0 24px 80px rgba(0,0,0,.8),0 0 40px rgba(201,168,76,.07);
+  animation:mo .25s cubic-bezier(.4,0,.2,1);}
+@keyframes mo{from{opacity:0;transform:scale(.94) translateY(12px)}to{opacity:1;transform:scale(1) translateY(0)}}
+.modal-hdr{padding:18px 22px 14px;border-bottom:1px solid var(--border2);position:relative;}
+.modal-title{font-family:'Cinzel',serif;font-size:12px;letter-spacing:2.5px;color:var(--or2);}
+.modal-sub{font-size:12px;color:var(--text3);margin-top:4px;font-weight:300;}
+.modal-close{position:absolute;top:16px;right:18px;width:24px;height:24px;border:1px solid var(--border2);
+  background:transparent;color:var(--text3);border-radius:5px;cursor:pointer;display:flex;
+  align-items:center;justify-content:center;font-size:13px;transition:all .2s;}
+.modal-close:hover{border-color:var(--or);color:var(--or);background:var(--or-dim);}
+.modal-body{padding:18px 22px;}
+.r-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:6px;
+  border:1px solid var(--border2);background:var(--noir3);cursor:pointer;transition:all .2s;margin-bottom:6px;}
+.r-item:hover{border-color:var(--or);background:var(--or-dim);}
+.r-av{width:32px;height:32px;border-radius:50%;background:var(--noir4);border:1px solid var(--border);
+  display:flex;align-items:center;justify-content:center;font-family:'Cinzel',serif;font-size:12px;color:var(--or);flex-shrink:0;}
+.r-name{font-size:13px;font-weight:500;}.r-sub{font-size:11px;color:var(--text3);}
+.modal-send-btn{width:100%;padding:11px;background:linear-gradient(135deg,#1e1a0f,#2e2710);
+  border:1px solid rgba(201,168,76,.38);border-radius:8px;color:var(--or2);font-family:'Cinzel',serif;
+  font-size:10px;letter-spacing:2.5px;cursor:pointer;transition:all .2s;margin-top:6px;}
+.modal-send-btn:hover{background:linear-gradient(135deg,#2e2710,#3e360e);border-color:var(--or);
+  box-shadow:0 0 18px rgba(201,168,76,.14);}
+
+/* toast */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(10px);
+  background:var(--noir3);border:1px solid var(--border);padding:9px 20px;border-radius:8px;
+  font-size:13px;font-weight:300;color:var(--or3);opacity:0;pointer-events:none;
+  transition:all .3s cubic-bezier(.4,0,.2,1);z-index:500;white-space:nowrap;
+  box-shadow:0 8px 32px rgba(0,0,0,.6);}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+/* mobile */
+@media(max-width:620px){
+  .sidebar{position:absolute;left:0;top:0;bottom:0;z-index:50;transform:translateX(-100%);width:min(290px,84vw);}
+  .sidebar.open{transform:translateX(0);box-shadow:10px 0 40px rgba(0,0,0,.8);}
+  .hamburger{display:flex!important;}
+  .messages{padding:14px 12px 4px;}
+  .input-wrap{padding:8px 12px 12px;}
+  .chat-header{padding:0 12px;}
+}
+</style>
+</head>
+<body>
+
+<!-- ══ AUTH ══ -->
+<div id="auth-screen">
+  <div class="auth-card">
+    <div class="auth-top">
+      <div class="auth-logo">AURUM</div>
+      <div class="auth-sub">Messagerie privée</div>
+    </div>
+    <div class="auth-tabs">
+      <div class="auth-tab active" onclick="switchTab('login')">CONNEXION</div>
+      <div class="auth-tab" onclick="switchTab('register')">INSCRIPTION</div>
+    </div>
+    <div class="auth-body">
+      <label class="f-label">Nom d'utilisateur</label>
+      <input class="f-input" id="auth-username" type="text" placeholder="VotreNom" autocomplete="username">
+      <label class="f-label">Mot de passe</label>
+      <input class="f-input" id="auth-password" type="password" placeholder="••••••••" autocomplete="current-password"
+        onkeydown="if(event.key==='Enter')submitAuth()">
+      <button class="auth-btn" onclick="submitAuth()" id="auth-submit-btn">✦ &nbsp; SE CONNECTER</button>
+      <div class="auth-error" id="auth-error"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ APP ══ -->
+<div class="app" id="app" style="display:none">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-name">AURUM</div>
+      <div class="brand-tagline">Messagerie privée</div>
+    </div>
+
+    <div class="sidebar-tabs">
+      <div class="s-tab active" onclick="showTab('contacts')" id="tab-contacts">CONTACTS</div>
+      <div class="s-tab" onclick="showTab('requests')" id="tab-requests">
+        DEMANDES <span class="badge" id="req-badge" style="display:none">0</span>
+      </div>
+    </div>
+
+    <!-- contacts -->
+    <div id="pane-contacts" style="display:flex;flex-direction:column;flex:1;overflow:hidden;">
+      <div class="search-wrap">
+        <div class="search-box">
+          <span style="color:var(--text3);font-size:12px;">◎</span>
+          <input type="text" placeholder="Rechercher…" oninput="filterFriends(this.value)" id="friend-search">
+        </div>
+      </div>
+      <div class="section-label">
+        Amis <button class="add-btn" onclick="openModal()" title="Ajouter un ami">+</button>
+      </div>
+      <div class="list" id="friends-list"></div>
+    </div>
+
+    <!-- requests -->
+    <div id="pane-requests" style="display:none;flex-direction:column;flex:1;overflow:hidden;">
+      <div class="section-label" style="padding-top:16px;">En attente</div>
+      <div class="list" id="requests-list"></div>
+    </div>
+
+    <div class="me-panel">
+      <div class="me-av" id="me-av">V</div>
+      <div style="flex:1">
+        <div class="me-name" id="me-name">—</div>
+        <div class="me-status-txt">● En ligne</div>
+      </div>
+      <button class="me-logout" onclick="logout()" title="Déconnexion">⏻</button>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+    <div class="empty-state" id="empty-state">
+      <div class="empty-glyph">✦</div>
+      <p>Sélectionnez un contact pour écrire</p>
+    </div>
+
+    <div id="chat-view" style="display:none;flex-direction:column;flex:1;overflow:hidden;">
+      <div class="chat-header">
+        <button class="hamburger" onclick="toggleSidebar()">☰</button>
+        <div class="h-av" id="h-av">A</div>
+        <div style="flex:1">
+          <div class="h-name" id="h-name">—</div>
+          <div class="h-status" id="h-status">—</div>
+        </div>
+      </div>
+      <div class="messages" id="messages"></div>
+      <div class="typing-bar" id="typing-bar"></div>
+      <div class="input-wrap">
+        <div class="input-row">
+          <textarea id="msg-input" placeholder="Écrivez un message…" rows="1"
+            onkeydown="handleKey(event)" oninput="resize(this);handleTyping()"></textarea>
+          <div style="display:flex;gap:4px;align-items:center;padding-bottom:3px;">
+            <button class="i-btn" onclick="addEmoji()">☺</button>
+            <button class="send-btn" onclick="sendMsg()">➤</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="overlay" id="overlay" onclick="closeOverlay(event)">
+  <div class="modal">
+    <div class="modal-hdr">
+      <div class="modal-title">AJOUTER UN AMI</div>
+      <div class="modal-sub">Recherchez par nom d'utilisateur</div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <label class="f-label">Rechercher</label>
+      <input class="f-input" id="user-search" type="text" placeholder="Nom d'utilisateur…" oninput="searchUsers(this.value)">
+      <div id="user-results"></div>
+      <button class="modal-send-btn" onclick="sendRequest()">✦ &nbsp; ENVOYER LA DEMANDE</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ══════════════════════════════════
+// STATE
+// ══════════════════════════════════
+let ME = null;
+let TOKEN = localStorage.getItem('aurum_token') || null;
+let socket = null;
+let activeFriend = null;
+let lastFrom = null;
+let friends = [];
+let pendingRequests = [];
+let selectedUser = null;
+let typingTimer = null;
+let isTyping = false;
+let authMode = 'login';
+
+// ══════════════════════════════════
+// AUTH
+// ══════════════════════════════════
+function switchTab(mode) {
+  authMode = mode;
+  document.querySelectorAll('.auth-tab').forEach((t,i) => {
+    t.classList.toggle('active', (i===0 && mode==='login') || (i===1 && mode==='register'));
+  });
+  document.getElementById('auth-submit-btn').textContent =
+    mode === 'login' ? '✦  SE CONNECTER' : '✦  CRÉER MON COMPTE';
+  document.getElementById('auth-error').textContent = '';
+}
+
+async function submitAuth() {
+  const username = document.getElementById('auth-username').value.trim();
+  const password = document.getElementById('auth-password').value;
+  const errEl = document.getElementById('auth-error');
+  errEl.textContent = '';
+
+  if (!username || !password) { errEl.textContent = 'Champs requis.'; return; }
+
+  try {
+    const res = await fetch(`/api/${authMode}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    });
+    const data = await res.json();
+    if (!res.ok) { errEl.textContent = data.error || 'Erreur.'; return; }
+
+    TOKEN = data.token;
+    ME = data.user;
+    localStorage.setItem('aurum_token', TOKEN);
+    startApp();
+  } catch {
+    errEl.textContent = 'Impossible de joindre le serveur.';
+  }
+}
+
+async function logout() {
+  await fetch('/api/logout', { method: 'POST' });
+  localStorage.removeItem('aurum_token');
+  TOKEN = null; ME = null;
+  if (socket) socket.disconnect();
+  location.reload();
+}
+
+// ══════════════════════════════════
+// APP INIT
+// ══════════════════════════════════
+async function startApp() {
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+
+  document.getElementById('me-av').textContent  = ME.avatar;
+  document.getElementById('me-name').textContent = ME.username;
+
+  initSocket();
+  await loadFriends();
+}
+
+// ══════════════════════════════════
+// SOCKET
+// ══════════════════════════════════
+function initSocket() {
+  socket = io({ auth: { token: TOKEN } });
+
+  socket.on('connect', () => console.log('[WS] Connecté'));
+
+  socket.on('message:new', (msg) => {
+    // Si c'est la conv active, afficher
+    if (activeFriend && (msg.sender_id === activeFriend.id || msg.sender_id === ME.id)) {
+      appendBubble(msg);
+    }
+    // Mettre à jour preview dans la liste
+    const f = friends.find(x => x.id === msg.sender_id || (msg.sender_id === ME.id && x.id === activeFriend?.id));
+    if (f) {
+      f._preview = msg.content;
+      f._time = fmtTime(msg.created_at);
+      if (msg.sender_id !== ME.id && activeFriend?.id !== msg.sender_id) {
+        f._unread = (f._unread || 0) + 1;
+      }
+      renderFriends();
+    }
+  });
+
+  socket.on('typing:start', ({ fromUserId }) => {
+    if (activeFriend?.id === fromUserId) showTyping();
+  });
+
+  socket.on('typing:stop', ({ fromUserId }) => {
+    if (activeFriend?.id === fromUserId) hideTyping();
+  });
+
+  socket.on('user:status', ({ userId, status }) => {
+    const f = friends.find(x => x.id === userId);
+    if (f) { f.status = status; renderFriends(); }
+    if (activeFriend?.id === userId) {
+      document.getElementById('h-status').textContent = statusLabel(status);
+    }
+  });
+
+  socket.on('friend:request', ({ fromId, fromName, fromAvatar }) => {
+    pendingRequests.push({ sender_id: fromId, username: fromName, avatar: fromAvatar });
+    updateReqBadge();
+    showToast(`✦ Demande d'ami de ${fromName}`);
+  });
+
+  socket.on('friend:accepted', ({ fromName }) => {
+    showToast(`✦ ${fromName} a accepté votre demande`);
+    loadFriends();
+  });
+}
+
+// ══════════════════════════════════
+// FRIENDS
+// ══════════════════════════════════
+async function loadFriends() {
+  const res  = await api('/friends');
+  friends    = (res.friends || []).map(f => ({
+    id: f.id, username: f.username, avatar: f.avatar, status: f.status,
+    friendship_status: f.friendship_status,
+    _preview: '', _time: '', _unread: 0,
+  }));
+  pendingRequests = res.pending || [];
+  updateReqBadge();
+  renderFriends();
+  renderRequests();
+}
+
+function renderFriends(list) {
+  list = list || friends.filter(f => f.friendship_status === 'accepted');
+  const el = document.getElementById('friends-list');
+  el.innerHTML = '';
+  if (!list.length) {
+    el.innerHTML = '<div style="color:var(--text3);font-size:12px;padding:16px 12px;font-weight:300;">Aucun ami pour l\'instant.<br>Ajoutez des contacts via le bouton +</div>';
+    return;
+  }
+  list.forEach(f => {
+    const d = document.createElement('div');
+    d.className = 'c-item' + (activeFriend?.id === f.id ? ' active' : '');
+    d.onclick = () => openChat(f);
+    d.innerHTML = `
+      <div class="c-av">${f.avatar}<span class="sdot ${f.status}"></span></div>
+      <div class="c-info">
+        <div class="c-name">${f.username}</div>
+        <div class="c-sub">${esc(f._preview || '—')}</div>
+      </div>
+      <div class="c-meta">
+        <span class="c-time">${f._time}</span>
+        ${f._unread ? `<span class="unread">${f._unread}</span>` : ''}
+      </div>`;
+    el.appendChild(d);
+  });
+}
+
+function filterFriends(q) {
+  const f = q.toLowerCase();
+  const list = friends.filter(x => x.friendship_status==='accepted' && x.username.toLowerCase().includes(f));
+  renderFriends(list);
+}
+
+function renderRequests() {
+  const el = document.getElementById('requests-list');
+  el.innerHTML = '';
+  if (!pendingRequests.length) {
+    el.innerHTML = '<div style="color:var(--text3);font-size:12px;padding:16px 12px;font-weight:300;">Aucune demande en attente.</div>';
+    return;
+  }
+  pendingRequests.forEach(r => {
+    const d = document.createElement('div');
+    d.className = 'c-item';
+    d.innerHTML = `
+      <div class="c-av">${r.avatar || r.username[0].toUpperCase()}</div>
+      <div class="c-info">
+        <div class="c-name">${r.username}</div>
+        <div class="c-sub">Demande d'ami</div>
+      </div>
+      <div class="req-actions">
+        <button class="req-btn accept" onclick="acceptReq('${r.sender_id}','${r.username}',this)">✓</button>
+        <button class="req-btn decline" onclick="declineReq('${r.sender_id}',this)">✕</button>
+      </div>`;
+    el.appendChild(d);
+  });
+}
+
+function updateReqBadge() {
+  const b = document.getElementById('req-badge');
+  if (pendingRequests.length) {
+    b.textContent = pendingRequests.length;
+    b.style.display = 'inline-flex';
+  } else {
+    b.style.display = 'none';
+  }
+}
+
+async function acceptReq(senderId, name, btn) {
+  await api(`/friends/accept/${senderId}`, 'POST');
+  pendingRequests = pendingRequests.filter(r => r.sender_id !== senderId);
+  updateReqBadge();
+  renderRequests();
+  await loadFriends();
+  socket.emit('friend:accepted', { toUserId: senderId });
+  showToast(`✦ ${name} ajouté à vos contacts`);
+}
+
+async function declineReq(senderId, btn) {
+  await api(`/friends/decline/${senderId}`, 'POST');
+  pendingRequests = pendingRequests.filter(r => r.sender_id !== senderId);
+  updateReqBadge();
+  renderRequests();
+}
+
+// ══════════════════════════════════
+// CHAT
+// ══════════════════════════════════
+async function openChat(friend) {
+  activeFriend = friend;
+  friend._unread = 0;
+  lastFrom = null;
+  renderFriends();
+
+  document.getElementById('empty-state').style.display = 'none';
+  const cv = document.getElementById('chat-view');
+  cv.style.display = 'flex';
+
+  document.getElementById('h-av').textContent    = friend.avatar;
+  document.getElementById('h-name').textContent  = friend.username;
+  document.getElementById('h-status').textContent = statusLabel(friend.status);
+  document.getElementById('msg-input').placeholder = `Message à ${friend.username}…`;
+
+  const res = await api(`/messages/${friend.id}`);
+  const el  = document.getElementById('messages');
+  el.innerHTML = '<div class="date-sep">Historique</div>';
+  lastFrom = null;
+  (res.messages || []).forEach(m => appendBubble(m));
+  el.scrollTop = el.scrollHeight;
+
+  document.getElementById('sidebar').classList.remove('open');
+}
+
+function appendBubble(msg) {
+  const el   = document.getElementById('messages');
+  const isMe = msg.sender_id === ME.id;
+  const cont = lastFrom === msg.sender_id;
+
+  const row = document.createElement('div');
+  row.className = `msg-row ${isMe?'me':''} ${cont?'cont':''}`;
+  row.innerHTML = `
+    <div class="m-av">${msg.sender_avatar || '?'}</div>
+    <div class="m-wrap">
+      ${!cont ? `<div class="m-meta">
+        <span class="m-sender">${isMe?'Vous':msg.sender_name}</span>
+        <span class="m-time">${fmtTime(msg.created_at)}</span>
+      </div>` : ''}
+      <div class="m-bubble">${esc(msg.content)}</div>
+    </div>`;
+  el.appendChild(row);
+  el.scrollTop = el.scrollHeight;
+  lastFrom = msg.sender_id;
+}
+
+function sendMsg() {
+  const inp = document.getElementById('msg-input');
+  const txt = inp.value.trim();
+  if (!txt || !activeFriend) return;
+  socket.emit('message:send', { toUserId: activeFriend.id, content: txt });
+  inp.value = '';
+  resize(inp);
+  stopTyping();
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMsg(); }
+}
+
+function handleTyping() {
+  if (!activeFriend) return;
+  if (!isTyping) {
+    isTyping = true;
+    socket.emit('typing:start', { toUserId: activeFriend.id });
+  }
+  clearTimeout(typingTimer);
+  typingTimer = setTimeout(stopTyping, 2000);
+}
+
+function stopTyping() {
+  if (isTyping && activeFriend) {
+    socket.emit('typing:stop', { toUserId: activeFriend.id });
+  }
+  isTyping = false;
+  clearTimeout(typingTimer);
+}
+
+function showTyping() {
+  document.getElementById('typing-bar').innerHTML =
+    `${activeFriend.username} écrit <div class="typing-dots"><span></span><span></span><span></span></div>`;
+}
+function hideTyping() { document.getElementById('typing-bar').innerHTML = ''; }
+
+// ══════════════════════════════════
+// MODAL RECHERCHE
+// ══════════════════════════════════
+function openModal()  { document.getElementById('overlay').classList.add('open'); document.getElementById('user-search').value=''; document.getElementById('user-results').innerHTML=''; selectedUser=null; setTimeout(()=>document.getElementById('user-search').focus(),60); }
+function closeModal() { document.getElementById('overlay').classList.remove('open'); }
+function closeOverlay(e) { if (e.target===document.getElementById('overlay')) closeModal(); }
+
+let searchTimeout;
+function searchUsers(q) {
+  clearTimeout(searchTimeout);
+  const el = document.getElementById('user-results');
+  el.innerHTML = '';
+  selectedUser = null;
+  if (q.length < 2) return;
+  searchTimeout = setTimeout(async () => {
+    const res = await api(`/users/search?q=${encodeURIComponent(q)}`);
+    el.innerHTML = '';
+    if (!res.users?.length) { el.innerHTML='<div style="color:var(--text3);font-size:12px;padding:6px 0;font-weight:300;">Aucun résultat.</div>'; return; }
+    res.users.forEach(u => {
+      const d = document.createElement('div');
+      d.className = 'r-item';
+      d.innerHTML = `<div class="r-av">${u.avatar}</div><div><div class="r-name">${u.username}</div><div class="r-sub">${statusLabel(u.status)}</div></div>`;
+      d.onclick = () => { document.querySelectorAll('.r-item').forEach(x=>x.style.borderColor=''); d.style.borderColor='var(--or)'; selectedUser=u; };
+      el.appendChild(d);
+    });
+  }, 300);
+}
+
+async function sendRequest() {
+  if (!selectedUser) { showToast('Sélectionnez un utilisateur.'); return; }
+  const res = await api(`/friends/request/${selectedUser.id}`, 'POST');
+  if (res.ok) {
+    socket.emit('friend:request', { toUserId: selectedUser.id });
+    showToast(`✦ Demande envoyée à ${selectedUser.username}`);
+    closeModal();
+  } else {
+    showToast(res.error || 'Erreur.');
+  }
+}
+
+// ══════════════════════════════════
+// UI TABS SIDEBAR
+// ══════════════════════════════════
+function showTab(tab) {
+  document.getElementById('tab-contacts').classList.toggle('active', tab==='contacts');
+  document.getElementById('tab-requests').classList.toggle('active', tab==='requests');
+  document.getElementById('pane-contacts').style.display = tab==='contacts'?'flex':'none';
+  document.getElementById('pane-requests').style.display = tab==='requests'?'flex':'none';
+}
+
+// ══════════════════════════════════
+// UTILS
+// ══════════════════════════════════
+async function api(path, method='GET', body) {
+  const opts = { method, headers: { 'Content-Type':'application/json', Authorization:`Bearer ${TOKEN}` } };
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch('/api'+path, opts);
+  return res.json();
+}
+
+function fmtTime(ts) {
+  if (!ts) return '';
+  const d = new Date(ts * 1000);
+  return `${d.getHours().toString().padStart(2,'0')}:${d.getMinutes().toString().padStart(2,'0')}`;
+}
+
+function statusLabel(s) {
+  return s==='online'?'● En ligne':s==='away'?'◌ Absent':'○ Hors ligne';
+}
+
+function esc(t) { return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function resize(el) { el.style.height='auto'; el.style.height=Math.min(el.scrollHeight,110)+'px'; }
+
+function addEmoji() {
+  const emojis=['😊','👍','✨','🙏','❤️','🎉','😂','🔥','👌','😎'];
+  const e=emojis[Math.floor(Math.random()*emojis.length)];
+  const inp=document.getElementById('msg-input');
+  const p=inp.selectionStart;
+  inp.value=inp.value.slice(0,p)+e+inp.value.slice(p);
+  inp.focus();inp.setSelectionRange(p+e.length,p+e.length);
+}
+
+let toastT;
+function showToast(msg) {
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.classList.add('show');
+  clearTimeout(toastT);
+  toastT=setTimeout(()=>el.classList.remove('show'),2800);
+}
+
+function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); }
+
+document.addEventListener('click', e => {
+  if (window.innerWidth<=620 && !e.target.closest('.sidebar') && !e.target.closest('.hamburger'))
+    document.getElementById('sidebar').classList.remove('open');
+});
+
+// ══════════════════════════════════
+// AUTO-LOGIN si token stocké
+// ══════════════════════════════════
+(async () => {
+  if (!TOKEN) return;
+  try {
+    const res = await fetch('/api/me', { headers: { Authorization:`Bearer ${TOKEN}` } });
+    if (!res.ok) { localStorage.removeItem('aurum_token'); return; }
+    const data = await res.json();
+    ME = data.user;
+    startApp();
+  } catch {}
+})();
+</script>
+</body>
+</html>
