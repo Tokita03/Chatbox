@@ -1,0 +1,4 @@
+{ "name": "aurum-chat", "private": true, "scripts": { "start": "node server/index.js" },
+  "engines": { "node": ">=22" },
+  "dependencies": { "@supabase/supabase-js": "^2", "bcryptjs": "^2.4.3", "cookie-parser": "^1.4.7",
+    "dotenv": "^16", "express": "^4.21.0", "jsonwebtoken": "^9", "socket.io": "^4.8.0" } }
